@@ -1,4 +1,13 @@
-# clojure-paip
+<p align="center"><img src="docs/assets/banner.png" alt="clojure-paip: Clojure ports of AI programming examples from Peter Norvig's PAIP book" width="880"></p>
+
+<p align="center"><strong>Clojure ports of AI programming examples from Peter Norvig's PAIP book</strong></p>
+
+<p align="center"><a href="LICENSE"><img src="https://img.shields.io/github/license/conao3/clojure-paip" alt="License"></a> <a href="https://github.com/conao3/clojure-paip/stargazers"><img src="https://img.shields.io/github/stars/conao3/clojure-paip?style=flat" alt="GitHub stars"></a></p>
+
+<p align="center"><a href="#requirements">Requirements</a> | <a href="#getting-started">Getting Started</a> | <a href="#running-tests">Running Tests</a> | <a href="#license">License</a></p>
+
+<h1>clojure-paip</h1>
+
 
 A Clojure implementation of examples from Peter Norvig's classic book "Paradigms of Artificial Intelligence Programming" (PAIP).
 
