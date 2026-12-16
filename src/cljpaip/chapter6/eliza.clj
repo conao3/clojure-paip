@@ -1,7 +1,12 @@
 (ns cljpaip.chapter6.eliza
   (:require
+   [clojure.edn :as edn]
+   [clojure.string :as str]
    [clojure.walk :as walk]
-   [cljpaip.chapter6.pat-match :as pat-match]))
+   [cljpaip.chapter6.pat-match :as pat-match])
+  (:import
+   (java.io PushbackReader)
+   (java.util Locale)))
 
 (def eliza-rules
   ['(((?* ?x) hello (?* ?y))
@@ -31,31 +36,41 @@
 (defn sublis [m lst]
   (walk/postwalk-replace m lst))
 
-(defn use-eliza-rules [input]
-  (let [[var text] (->> eliza-rules
-                        (some
-                         #(when-let [res (pat-match/pat-match (first %) input)]
-                            [res (rand-nth (rest %))])))]
-    (sublis (update-keys var #(->> % name (str "?") symbol)) text)))
+(defn use-eliza-rules
+  "Return a response form for an input sequence, or nil if no rule matches."
+  [input]
+  (when-let [[bindings response]
+             (some (fn [[pattern & responses]]
+                     (when-let [result (pat-match/pat-match pattern input)]
+                       [result (rand-nth responses)]))
+                   eliza-rules)]
+    (sublis (update-keys bindings #(symbol (str "?" (name %)))) response)))
 
-(defn eliza []
-  (println (flatten (use-eliza-rules (read))))
-  (recur))
+(defn eliza
+  "Run the book's EDN-form interaction until end of input."
+  []
+  (let [reader (if (instance? PushbackReader *in*) *in* (PushbackReader. *in*))
+        eof (Object.)]
+    (loop []
+      (let [input (edn/read {:eof eof} reader)]
+        (when-not (identical? eof input)
+          (println (flatten (use-eliza-rules input)))
+          (recur))))))
 
-;; user> (cljpaip.chapter6.eliza/eliza)
-;; > (hello there)
-;; (How do you do. Please state your problem.)
-;; > (I want to test this program)
-;; (Suppose you got to test this problem soon)
-;; > (I could see if it works)
-;; (Do you wish that it works)
-;; > (no not really)
-;; (You are being a bit negative)
-;; > (no)
-;; (Are you saying NO just to be negative?)
-;; > (forget it-- i was wondering how general the program is)
-;; (Perhaps I already knew you were wondering how general the program is)
-;; > (i felt like it)
-;; (What other feelings do you have?)
-;; > (i feel this is enough)
-;; (Do you often feel this is enough ?)
+(defn reply
+  "Return an ELIZA response to one line of ordinary text."
+  [^String text]
+  (let [words (re-seq #"[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*"
+                      (.toLowerCase text Locale/ROOT))
+        input (mapv #(symbol (if (= "i" %) "I" %)) words)]
+    (if-let [response (use-eliza-rules input)]
+      (str/join " " (flatten response))
+      "Please go on.")))
+
+(defn chat
+  "Read and reply to plain-text lines until end of input."
+  []
+  (loop []
+    (when-let [line (read-line)]
+      (println (reply line))
+      (recur))))

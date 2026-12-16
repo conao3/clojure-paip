@@ -11,8 +11,8 @@
   (t/is (= {'?x '?y} (sut/unify '(?x ?y) '(?y ?x))))
   (t/is (= {'?x '?y, '?y 'a} (sut/unify '(?x ?y a) '(?y ?x ?x))))
   (t/is (nil? (sut/unify '?x '(f ?x))))
-  ;; (t/is (nil? (sut/unify '(?x ?y) '((f ?y) (f ?x))))) ;-> stack overflow
-  ;; (t/is (nil? (sut/unify '(?x ?y ?z) '((?y ?z) (?x ?z) (?x ?y))))) ;-> stack overflow
+  (t/is (nil? (sut/unify '(?x ?y) '((f ?y) (f ?x)))))
+  (t/is (nil? (sut/unify '(?x ?y ?z) '((?y ?z) (?x ?z) (?x ?y)))))
   (t/is (= {} (sut/unify 'a 'a))))
 
 (t/deftest unifier-test
@@ -43,3 +43,12 @@
 
 (t/deftest nil-test
   (t/is (= {} (sut/unify '() nil))))
+
+(t/deftest sequence-boundaries
+  (t/is (nil? (sut/unify [] [nil])))
+  (t/is (nil? (sut/unify '[?x] [])))
+  (t/is (= '{?x nil} (sut/unify '[?x] [nil])))
+  (t/is (= {"?x" false} (sut/unify '["?x" "?x"] [false false])))
+  (t/is (= '[red () (nil)] (sut/subst-bindings '{?x red} '[?x () (nil)])))
+  (t/is (vector? (sut/subst-bindings '{?x red} '[?x])))
+  (t/is (= '(f ?x) (sut/subst-bindings '{?x (f ?x)} '?x))))

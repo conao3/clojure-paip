@@ -25,27 +25,35 @@
            (throw (ex-info "exact 1 element after `.'" {})))
          (second a))))))
 
-(defn subst-bindings [bindings x]
-  (cond
-    (nil? bindings) nil
-    (= {} bindings) x
-    (and (variable? x) (find bindings x)) (subst-bindings bindings (x bindings))
-    (not (sequential? x)) x
-    :else (cons (subst-bindings bindings (first x))
-                (subst-bindings bindings (next x)))))
+(defn subst-bindings
+  "Apply bindings recursively, leaving a variable in place when a cycle revisits it."
+  [bindings x]
+  (letfn [(substitute [term visiting]
+            (cond
+              (and (variable? term) (contains? bindings term))
+              (if (contains? visiting term)
+                term
+                (substitute (get bindings term) (conj visiting term)))
+              (vector? term) (mapv #(substitute % visiting) term)
+              (sequential? term) (apply list (map #(substitute % visiting) term))
+              :else term))]
+    (when bindings
+      (if (empty? bindings)
+        x
+        (substitute x #{})))))
 
 (defn occur? [sym x bindings]
-   (cond
-     (nil? x) false
-     (= sym x) true
-     (and (variable? x) (find bindings x)) (occur? sym (get bindings x) bindings)
-     (sequential? x) (or (occur? sym (first x) bindings)
-                         (occur? sym (cdr x) bindings))))
+  (cond
+    (nil? x) false
+    (= sym x) true
+    (and (variable? x) (find bindings x)) (occur? sym (get bindings x) bindings)
+    (sequential? x) (or (occur? sym (first x) bindings)
+                        (occur? sym (cdr x) bindings))))
 
 (defn unify-variable [sym x bindings]
   (cond
-    (find bindings sym) (unify (sym bindings) x bindings)
-    (and (variable? x) (find bindings x)) (unify sym (x bindings) bindings)
+    (find bindings sym) (unify (get bindings sym) x bindings)
+    (and (variable? x) (find bindings x)) (unify sym (get bindings x) bindings)
     (and *occurs-check* (occur? sym x bindings)) nil
     :else (assoc bindings sym x)))
 
@@ -61,8 +69,8 @@
      bindings
      (variable? x) (unify-variable x y bindings)
      (variable? y) (unify-variable y x bindings)
-     (and (sequential? x) (sequential? y))
-     (unify (cdr x) (cdr y)
+     (and (sequential? x) (sequential? y) (seq x) (seq y))
+     (recur (cdr x) (cdr y)
             (unify (first x) (first y) bindings)))))
 
 (defn unifier [x y]

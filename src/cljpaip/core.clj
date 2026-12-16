@@ -1,9 +1,12 @@
 (ns cljpaip.core
   (:require
-   [clojure.tools.logging :as log])
+   [clojure.tools.logging :as log]
+   [cljpaip.chapter6.eliza :as eliza])
   (:gen-class))
 
 (defn -main
   "The entrypoint."
   [& args]
-  (log/info args))
+  (if (= ["eliza"] args)
+    (eliza/chat)
+    (log/info args)))

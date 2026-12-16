@@ -40,3 +40,9 @@
   (t/is (nil? (unify '?x '(f ?x))))
   (t/is (nil? (unify '(?x ?y) '((f ?y) (f ?x)))))
   (t/is (nil? (unify '(?x ?y ?z) '((?y ?z) (?x ?z) (?x ?y))))))
+
+(t/deftest sequence-boundaries
+  (t/is (nil? (unify [] [nil])))
+  (t/is (nil? (unify '[?x] [])))
+  (t/is (= '{?x nil} (unify '[?x] [nil])))
+  (t/is (= {"?x" false} (unify '["?x" "?x"] [false false]))))

@@ -7,61 +7,85 @@
 (defn lines [& args]
   (str (str/join "\n" args) "\n"))
 
-(t/deftest ?-test
-  (do
+(t/use-fixtures :each
+  (fn [test]
     (sut/clear-db)
-    (let [pred 'show-prolog-vars
-          clause sut/show-prolog-vars]
-      (swap! sut/db-clauses assoc pred clause))
-    (sut/<- (member ?item (?x . ?rest)) (member ?item ?rest))
-    (sut/<- (member ?item (?item . ?rest)))
+    (try
+      (test)
+      (finally
+        (sut/clear-db)))))
 
-    (sut/<- (length () 0))
-    (sut/<- (length (?x . ?y) (1 + ?n)) (length ?y ?n)))
+(defn without-gensym-suffixes [output]
+  (str/replace output #"(\?[a-z]+)\d+" "$1"))
+
+(t/deftest recursive-rules
+  (sut/<- (member ?item (?x . ?rest)) (member ?item ?rest))
+  (sut/<- (member ?item (?item . ?rest)))
+  (sut/<- (length () 0))
+  (sut/<- (length (?x . ?y) (1 + ?n)) (length ?y ?n))
 
   (t/is (= (lines "Yes" "No.")
            (with-out-str
              (with-in-str ";"
                (sut/?- (member 2 (1 2 3)))))))
 
-  (t/is (= (lines "?list = (2 . ?rest1)"
-                  "?list = (?x5 . (2 . ?rest6))"
-                  "?list = (?x5 . (?x10 . (2 . ?rest11)))"
-                  "No.")
-           (let [gensym-cnt (atom 0)]
-             (with-redefs [gensym #(-> % (str (swap! gensym-cnt inc)) symbol)]
-               (with-out-str
-                 (with-in-str (lines ";" ";" ".")
-                   (sut/?- (member 2 ?list))))))))
+  (t/is (= (lines "?list = (2 . ?rest)"
+                  "?list = (?x . (2 . ?rest))"
+                  "?list = (?x . (?x . (2 . ?rest)))")
+           (without-gensym-suffixes
+            (with-out-str
+              (with-in-str (lines ";" ";" ".")
+                (sut/?- (member 2 ?list)))))))
 
-  (t/is (= (lines "?item = ?item2"
-                  "?list = (?item2 . ?rest1)"
-                  "?item = ?item7"
-                  "?list = (?x5 . (?item7 . ?rest6))"
-                  "?item = ?item12"
-                  "?list = (?x5 . (?x10 . (?item12 . ?rest11)))"
-                  "No.")
-           (let [gensym-cnt (atom 0)]
-             (with-redefs [gensym #(-> % (str (swap! gensym-cnt inc)) symbol)]
-               (with-out-str
-                 (with-in-str (lines ";" ";" ".")
-                   (sut/?- (member ?item ?list))))))))
+  (t/is (= (lines "?item = ?item"
+                  "?list = (?item . ?rest)"
+                  "?item = ?item"
+                  "?list = (?x . (?item . ?rest))"
+                  "?item = ?item"
+                  "?list = (?x . (?x . (?item . ?rest)))")
+           (without-gensym-suffixes
+            (with-out-str
+              (with-in-str (lines ";" ";" ".")
+                (sut/?- (member ?item ?list)))))))
 
   (t/is (= (lines "?n = (1 + (1 + (1 + (1 + 0))))" "No.")
            (with-out-str
-             (with-in-str (lines ";" ".")
+             (with-in-str (lines ";")
                (sut/?- (length (a b c d) ?n))))))
 
-  (t/is (= (lines "?list = (?x2 . (?x5 . (nil)))" "No.")
-           (let [gensym-cnt (atom 0)]
-             (with-redefs [gensym #(-> % (str (swap! gensym-cnt inc)) symbol)]
-               (with-out-str
-                 (with-in-str (lines ";" ".")
-                   (sut/?- (length ?list (1 + (1 + 0))))))))))
+  (t/is (= (lines "?list = (?x . (?x . ()))" "No.")
+           (without-gensym-suffixes
+            (with-out-str
+              (with-in-str (lines ";")
+                (sut/?- (length ?list (1 + (1 + 0))))))))))
 
-  (t/is (= (lines "?l = (?x2 . (?x5 . (nil)))" "No.")
-           (let [gensym-cnt (atom 0)]
-             (with-redefs [gensym #(-> % (str (swap! gensym-cnt inc)) symbol)]
-               (with-out-str
-                 (with-in-str (lines ";" ".")
-                   (sut/?- (length ?l (1 + (1 + 0)))))))))))
+(t/deftest interactive-queries
+  (sut/<- (pair a b))
+  (sut/<- (pair c d))
+  (t/is (= (lines "?x = c" "?x = a" "No.")
+           (with-out-str
+             (with-in-str (lines ";" " ; ")
+               (sut/?- (pair ?x ?))))))
+  (t/is (= (lines "?x = c" "?y = d")
+           (with-out-str
+             (with-in-str ""
+               (sut/?- (pair ?x ?y))))))
+  (t/is (= (lines "Type ; to see more or . to stop." "No.")
+           (with-out-str
+             (with-in-str (lines "next" ";")
+               (sut/continue?)
+               (sut/?- (unknown)))))))
+
+(t/deftest anonymous-variables
+  (sut/<- (pair a b))
+  (sut/<- (wild ? ?))
+  (t/is (= (lines "Yes")
+           (with-out-str
+             (with-in-str "."
+               (sut/?- (pair ? ?) (wild 1 2) (wild 3 4))))))
+  (t/is (= (lines "No.")
+           (with-out-str
+             (with-in-str ""
+               (sut/?- (pair ?same ?same))))))
+  (t/is (= '[?z ?x ?y]
+           (sut/variables-in (sut/replace-?-vars '((demo ?z [?x ? ?y ?x])))))))

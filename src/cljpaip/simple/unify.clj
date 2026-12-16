@@ -16,8 +16,8 @@
 
 (defn unify-variable [sym x bindings]
   (cond
-    (find bindings sym) (unify (sym bindings) x bindings)
-    (and (variable? x) (find bindings x)) (unify sym (x bindings) bindings)
+    (find bindings sym) (unify (get bindings sym) x bindings)
+    (and (variable? x) (find bindings x)) (unify sym (get bindings x) bindings)
     (and *occurs-check* (occur? sym x bindings)) nil
     :else (assoc bindings sym x)))
 
@@ -30,6 +30,6 @@
      (= x y) bindings
      (variable? x) (unify-variable x y bindings)
      (variable? y) (unify-variable y x bindings)
-     (and (sequential? x) (sequential? y))
+     (and (sequential? x) (sequential? y) (seq x) (seq y))
      (recur (cdr x) (cdr y)
             (unify (first x) (first y) bindings)))))

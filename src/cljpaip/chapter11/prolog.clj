@@ -1,17 +1,25 @@
 (ns cljpaip.chapter11.prolog
   (:require
+   [clojure.string :as str]
    [clojure.walk :as walk]
    [cljpaip.chapter6.pat-match :refer [variable?]]
-   [cljpaip.chapter6.eliza :refer [sublis]]
    [cljpaip.chapter11.unify :refer [cdr unify subst-bindings]]))
 
-(declare prove-all)
+(declare prove-all show-prolog-vars)
 
 (defonce db-predicates (atom #{}))
 (defonce db-clauses (atom nil))
 
+(defn replace-?-vars [exp]
+  (walk/prewalk (fn [node]
+                  (if (= node '?)
+                    (with-meta (gensym "?") {::anonymous true})
+                    node))
+                exp))
+
 (defn add-clause [clause]
-  (let [pred (first (first clause))]
+  (let [clause (replace-?-vars clause)
+        pred (ffirst clause)]
     (swap! db-predicates conj pred)
     (swap! db-clauses update pred conj clause)
     pred))
@@ -21,35 +29,44 @@
   (reset! db-clauses nil))
 
 (defn non-anon-variable-p [x]
-  (and (variable? x) (not (= x '?))))
+  (and (variable? x) (not= x '?) (not (::anonymous (meta x)))))
 
 (defn unique-find-anywhere-if [predicate tree]
-  (let [res (transient #{})]
-    (->> tree
-         (walk/postwalk (fn [elm]
-                          (when (predicate elm)
-                            (conj! res elm)))))
-    (-> res persistent! vec)))
+  (let [seen (volatile! #{})
+        results (volatile! [])]
+    (walk/postwalk (fn [node]
+                     (when (and (predicate node) (not (contains? @seen node)))
+                       (vswap! seen conj node)
+                       (vswap! results conj node))
+                     node)
+                   tree)
+    @results))
 
 (defn variables-in [exp]
   (unique-find-anywhere-if non-anon-variable-p exp))
 
 (defn rename-variables [x]
-  (->> x
-       (sublis (->> (variables-in x)
-                    (map (fn [var] [var (gensym (str var))]))
-                    (into {})))))
+  (let [renames (into {}
+                      (map (fn [v] [v (with-meta (gensym (str v)) (meta v))]))
+                      (unique-find-anywhere-if variable? x))]
+    (walk/postwalk-replace renames x)))
 
 (defn prove [goal bindings other-goals]
-  (let [clauses (get @db-clauses (first goal))]
-    (if (or (sequential? clauses) (nil? clauses))
+  (let [pred (first goal)
+        clauses (get @db-clauses pred)]
+    (cond
+      (= pred ::show-prolog-vars)
+      (show-prolog-vars (rest goal) bindings other-goals)
+
+      (or (sequential? clauses) (nil? clauses))
       (some (fn [clause]
               (let [new-clause (rename-variables clause)]
                 (prove-all
                  (concat (rest new-clause) other-goals)
                  (unify goal (first new-clause) bindings))))
             clauses)
-      (clauses (cdr goal) bindings other-goals))))
+
+      :else (clauses (cdr goal) bindings other-goals))))
 
 (defn prove-all [goals bindings]
   (when bindings
@@ -58,12 +75,13 @@
       (prove (first goals) bindings (cdr goals)))))
 
 (defn continue? []
-  (case (read-line)
-    ";" true
-    "." nil
-    "" (recur)
-    :else (do (println "Type ; to see more or . to stop.")
-              (recur))))
+  (let [line (some-> (read-line) str/trim)]
+    (cond
+      (= line ";") true
+      (or (nil? line) (= line ".")) nil
+      (empty? line) (recur)
+      :else (do (println "Type ; to see more or . to stop.")
+                (recur)))))
 
 (defn show-prolog-vars [vars bindings other-goals]
   (if (empty? vars)
@@ -74,17 +92,14 @@
     (prove-all other-goals bindings)))
 
 (defn top-level-prove [goals]
-  (prove-all `(~@goals (~'show-prolog-vars ~@(variables-in goals))) {})
-  (println "No."))
-
-(defn replace-?-vars [exp]
-  (->> exp
-       (walk/prewalk
-        (fn [elm]
-          (cond-> elm (= elm '?) ((fn [_] (gensym "?"))))))))
+  (let [goals (replace-?-vars goals)
+        display (cons ::show-prolog-vars (variables-in goals))]
+    (when-not (prove-all (concat goals [display]) {})
+      (println "No.")))
+  nil)
 
 (defmacro <- [& clause]
-  `(add-clause '~(replace-?-vars clause)))
+  `(add-clause '~clause))
 
 (defmacro ?- [& goals]
-  `(top-level-prove '~(replace-?-vars goals)))
+  `(top-level-prove '~goals))

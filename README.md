@@ -27,26 +27,44 @@ This project ports selected AI programming techniques from PAIP to Clojure. The 
 
 ## Requirements
 
-- Clojure 1.12.0 or later
-- Clojure CLI tools
+- A JDK and the Clojure CLI
+- Clojure 1.12.8 is pinned in `deps.edn`.
 
 ## Getting Started
 
 Clone the repository and start a REPL:
 
 ```bash
-clj -A:dev
+clj -M:dev
 ```
 
 ### Running ELIZA
 
+Start a plain-text chat with ELIZA. It reads one line at a time and exits at
+end of input (Ctrl-D in most Unix terminals):
+
+```bash
+clojure -M -m cljpaip.core eliza
+```
+
+For a reproducible example:
+
+```console
+$ printf 'HELLO!\nWhat about the weather?\n' | clojure -M -m cljpaip.core eliza
+How do you do. Please state your problem.
+Please go on.
+```
+
+You can also call `reply` directly or use the book's interactive EDN forms:
+
 ```clojure
 (require '[cljpaip.chapter6.eliza :as eliza])
+(eliza/reply "I felt hopeful.")
+;; => "What other feelings do you have?"
+
 (eliza/eliza)
-;; > (hello there)
-;; (How do you do. Please state your problem.)
-;; > (I want to test this program)
-;; (Suppose you got to test this problem soon)
+;; Input: (hello there)
+;; Output: (How do you do. Please state your problem.)
 ```
 
 ### Using the Prolog Interpreter
@@ -54,25 +72,29 @@ clj -A:dev
 ```clojure
 (require '[cljpaip.chapter11.prolog :refer [<- ?- clear-db]])
 
-;; Define facts and rules
-(<- (likes Kim Robin))
-(<- (likes Sandy Lee))
-(<- (likes Sandy Kim))
-(<- (likes Robin cats))
-(<- (likes ?x ?x))
+(clear-db)
+(<- (parent ada bob))
+(<- (parent bob clara))
+(<- (grandparent ?x ?z) (parent ?x ?y) (parent ?y ?z))
 
-;; Query the database
-(?- (likes Sandy ?who))
-;; ?who = Lee
-;; ?who = Kim
-;; ?who = Sandy
+(?- (grandparent ada ?who))
+;; ?who = clara
 ```
+
+After an answer, enter `;` and press Return to look for another solution,
+or enter `.` to stop. `No.` means the search found no further solution.
+A bare `?` is an anonymous wildcard: `(?- (parent ada ?))` prints
+`Yes` without displaying a binding. Call `(clear-db)` to reset the facts
+and rules between examples.
 
 ## Running Tests
 
 ```bash
-clj -M:test
+clojure -M:dev:test
 ```
+
+If clj-kondo is installed, run `clj-kondo --lint src test dev` to lint the
+Clojure code.
 
 ## References
 

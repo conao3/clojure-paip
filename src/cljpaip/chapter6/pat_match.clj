@@ -119,9 +119,13 @@
    (cond
      (nil? bindings) nil
      (variable? pattern) (match-variable pattern input bindings)
-     (= pattern input) bindings
-     (segment-pattern? pattern) (segment-matcher pattern input bindings)
+     (segment-pattern? pattern)
+     (when (sequential? input)
+       (segment-matcher pattern input bindings))
      (single-pattern? pattern) (single-matcher pattern input bindings)
      (and (sequential? pattern) (sequential? input))
-     (pat-match (rest pattern) (rest input)
-                (pat-match (first pattern) (first input) bindings)))))
+     (if (and (seq pattern) (seq input))
+       (recur (rest pattern) (rest input)
+              (pat-match (first pattern) (first input) bindings))
+       (when (= pattern input) bindings))
+     (= pattern input) bindings)))

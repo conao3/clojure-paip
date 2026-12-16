@@ -1,0 +1,5 @@
+;; Prolog clauses and queries are data, not calls to Clojure functions.
+{:lint-as {cljpaip.chapter11.prolog/<- clojure.core/quote
+           cljpaip.chapter11.prolog/?- clojure.core/quote
+           cljpaip.chapter11.prolog1/<- clojure.core/quote
+           cljpaip.chapter11.prolog1/?- clojure.core/quote}}

@@ -4,7 +4,7 @@
 
 (defn match-variable [sym input bindings]
   (cond
-    (find bindings sym) (when (= (sym bindings) input) bindings)
+    (find bindings sym) (when (= (get bindings sym) input) bindings)
     :else (assoc bindings sym input)))
 
 (defn pat-match
@@ -13,8 +13,8 @@
   ([pattern input bindings]
    (cond
      (nil? bindings) nil
-     (= pattern input) bindings
      (variable? pattern) (match-variable pattern input bindings)
-     (and (sequential? pattern) (sequential? input))
+     (and (sequential? pattern) (sequential? input) (seq pattern) (seq input))
      (recur (cdr pattern) (cdr input)
-            (pat-match (first pattern) (first input) bindings)))))
+            (pat-match (first pattern) (first input) bindings))
+     (= pattern input) bindings)))

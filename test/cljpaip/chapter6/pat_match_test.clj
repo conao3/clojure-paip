@@ -100,3 +100,12 @@
 
     (t/is (nil? (sut/pat-match '(?x ?op ?y (?if (?op ?x ?y)))
                                '(3 > 4))))))
+
+(t/deftest sequence-boundaries
+  (t/is (nil? (sut/pat-match [] [nil])))
+  (t/is (nil? (sut/pat-match '[?x] [])))
+  (t/is (= {:x nil} (sut/pat-match '[?x] [nil])))
+  (t/is (= '{:x ?x} (sut/pat-match '[?x ?x] '[?x ?x])))
+  (t/is (= {:x []} (sut/pat-match '((?* ?x)) [])))
+  (t/is (nil? (sut/pat-match '((?* ?x)) 42)))
+  (t/is (nil? (sut/pat-match '((?? ?x)) "text"))))
